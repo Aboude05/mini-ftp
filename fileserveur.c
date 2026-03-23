@@ -21,8 +21,9 @@ void file_transfer(int connfd) {
     // enlever le \n
     filename[strcspn(filename, "\n")] = '\0'; // quand on open "file.txt" ≠ "file.txt\n"
     printf("Requested file: %s\n", filename);
-
-    fd = open(filename, O_RDONLY, 0);
+    char path[512];
+    sprintf(path, "server_files/%s", filename); //server_files/filename
+    fd = open(path, O_RDONLY, 0);
     if (fd < 0) {
         sprintf(buf, "Error: file not found\n"); 
         Rio_writen(connfd, buf, strlen(buf)); //on doit envoyer l'erreur sinon le client ne sashent pas et ils restent en attente

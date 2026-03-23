@@ -8,7 +8,9 @@ int main(int argc, char **argv)
 {
     int clientfd, port;
     char *host, buf[MAXLINE];
+    char filename[MAXLINE];
     rio_t rio;
+    int n;
 
     if (argc != 2) {
         fprintf(stderr, "usage: %s <host>\n", argv[0]);
@@ -26,7 +28,7 @@ int main(int argc, char **argv)
 
     struct sockaddr_in localaddr, peeraddr;
     socklen_t addrlen = sizeof(struct sockaddr_in);
-    getsockname(clientfd, (SA *)&localaddr, &addrlen); // écupérer info locale 
+    getsockname(clientfd, (SA *)&localaddr, &addrlen); // récupérer info locale 
     getpeername(clientfd, (SA *)&peeraddr, &addrlen); // récupérer info serveur
     printf("CLIENT:\n");
     printf("Local port: %d\n", ntohs(localaddr.sin_port));
@@ -38,15 +40,27 @@ int main(int argc, char **argv)
      * has not yet called "Accept" for this connection
      */
     printf("client connected to server OS\n"); 
-    
+
     Rio_readinitb(&rio, clientfd);
 
-    Fgets(buf, MAXLINE, stdin);
+    Fgets(filename, MAXLINE, stdin);
+    filename[strcspn(filename, "\n")] = '\0';
+
+    sprintf(buf, "%s\n", filename);
     Rio_writen(clientfd, buf, strlen(buf));
 
-    while (Rio_readlineb(&rio, buf, MAXLINE) > 0) {
-        Fputs(buf, stdout);
+    char path[512];
+    sprintf(path, "client_files/%s", filename);
+
+    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (fd < 0) {
+        perror("open error");
+        exit(1);
     }
+    while ((n = Rio_readnb(&rio, buf, MAXLINE)) > 0) {
+        Write(fd,buf,n);
+    }
+
     Close(clientfd);
     exit(0);
 }
