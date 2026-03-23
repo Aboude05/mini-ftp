@@ -11,28 +11,37 @@ pid_t parent_pid;
 
 void file_transfer(int connfd) {
     char filename[MAXLINE];
+    char line[MAXLINE];
+    char cmd[MAXLINE];
     char buf[MAXLINE];
     rio_t rio;
     int fd;
     ssize_t n;
 
     Rio_readinitb(&rio, connfd); // lire nom de fichier 
-    if (Rio_readlineb(&rio, filename, MAXLINE) <= 0) return;
+    if (Rio_readlineb(&rio, line, MAXLINE) <= 0) return;
     // enlever le \n
-    filename[strcspn(filename, "\n")] = '\0'; // quand on open "file.txt" ≠ "file.txt\n"
-    printf("Requested file: %s\n", filename);
+    line[strcspn(line, "\n")] = '\0'; // quand on open "file.txt" ≠ "file.txt\n"
+    sscanf(line, "%s %s", cmd, filename);
+    if (strcmp(cmd, "GET") != 0) {
+        Rio_writen(connfd, "ERROR\n", 6);
+        return;
+    }
+
+    printf("CMD: %s | FILE: %s\n", cmd, filename);
     char path[512];
     sprintf(path, "server_files/%s", filename); //server_files/filename
     fd = open(path, O_RDONLY, 0);
     if (fd < 0) {
-        sprintf(buf, "Error: file not found\n"); 
-        Rio_writen(connfd, buf, strlen(buf)); //on doit envoyer l'erreur sinon le client ne sashent pas et ils restent en attente
+        Rio_writen(connfd, "ERROR\n", 6);
         return;
     }
+    Rio_writen(connfd, "OK\n", 3);
 
     while ((n = read(fd, buf, MAXLINE)) > 0) {
         Rio_writen(connfd, buf, n);
     }
+    
 
     close(fd);
 }

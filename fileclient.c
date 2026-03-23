@@ -9,6 +9,8 @@ int main(int argc, char **argv)
     int clientfd, port;
     char *host, buf[MAXLINE];
     char filename[MAXLINE];
+    char line[MAXLINE];
+    char cmd[MAXLINE];
     rio_t rio;
     int n;
 
@@ -43,23 +45,35 @@ int main(int argc, char **argv)
 
     Rio_readinitb(&rio, clientfd);
 
-    Fgets(filename, MAXLINE, stdin);
-    filename[strcspn(filename, "\n")] = '\0';
+    Fgets(line, MAXLINE, stdin);
+    line[strcspn(line, "\n")] = '\0';
+    sscanf(line, "%s %s", cmd, filename);   // pour pouvoir parser le type de requete, saved line, puis enleve les saut a lign puis séparé cmd et filename
 
-    sprintf(buf, "%s\n", filename);
-    Rio_writen(clientfd, buf, strlen(buf));
+    if (strcmp(cmd, "GET") == 0) {
+        sprintf(buf, "GET %s\n", filename);
+        Rio_writen(clientfd, buf, strlen(buf));
 
-    char path[512];
-    sprintf(path, "client_files/%s", filename);
+        Rio_readlineb(&rio, buf, MAXLINE); // check réponse
+        if (strncmp(buf, "OK", 2) != 0) {
+            printf("Server error: %s\n", buf);
+            exit(1);
+        }
+        printf("Server response: %s", buf);
+        char path[512];
+        sprintf(path, "client_files/%s", filename);
 
-    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-    if (fd < 0) {
-        perror("open error");
-        exit(1);
+        int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        if (fd < 0) {
+            perror("open error");
+            exit(1);
+        }
+        
+        while ((n = Rio_readnb(&rio, buf, MAXLINE)) > 0) {
+            write(fd,buf,n);
+        }
+        Close(fd);
     }
-    while ((n = Rio_readnb(&rio, buf, MAXLINE)) > 0) {
-        Write(fd,buf,n);
-    }
+
 
     Close(clientfd);
     exit(0);
