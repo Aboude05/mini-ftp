@@ -9,6 +9,41 @@
 
 pid_t parent_pid;
 
+void file_transfer_stat(int connfd){
+    char filename[MAXLINE];
+    char line[MAXLINE];
+    char cmd[MAXLINE];
+    rio_t rio;
+    int fd;
+
+    Rio_readinitb(&rio, connfd); 
+     if (Rio_readlineb(&rio, line, MAXLINE) <= 0) return;
+    line[strcspn(line, "\n")] = '\0'; 
+    sscanf(line, "%s %s", cmd, filename);
+    if (strcmp(cmd, "GET") != 0) {
+        Rio_writen(connfd, "ERROR\n", 6);
+        return;
+    }
+
+    printf("CMD: %s | FILE: %s\n", cmd, filename);
+    char path[512];
+    sprintf(path, "server_files/%s", filename); 
+    fd = open(path, O_RDONLY, 0);
+    if (fd < 0) {
+        Rio_writen(connfd, "ERROR\n", 6);
+        return;
+    }
+    Rio_writen(connfd, "OK\n", 3);
+
+    struct stat st;
+    size_t size = st.st_size;
+    fstat(fd,&st);
+    char *buffer = malloc(size);
+    read(fd,buffer,size);
+    Rio_writen(connfd,buffer,size);
+    free(buffer);
+}
+
 void file_transfer(int connfd) {
     char filename[MAXLINE];
     char line[MAXLINE];
