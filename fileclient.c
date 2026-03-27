@@ -34,8 +34,6 @@ int main(int argc, char **argv)
     getsockname(clientfd, (SA *)&localaddr, &addrlen); // récupérer info locale 
     getpeername(clientfd, (SA *)&peeraddr, &addrlen); // récupérer info serveur
     printf("CLIENT:\n");
-    printf("Local port: %d\n", ntohs(localaddr.sin_port));
-    printf("Server port: %d\n", ntohs(peeraddr.sin_port));
     
     /*
      * At this stage, the connection is established between the client
@@ -45,7 +43,8 @@ int main(int argc, char **argv)
     printf("client connected to server OS\n"); 
 
     Rio_readinitb(&rio, clientfd);
-    
+    printf("ftp> ");
+    fflush(stdout);
         if(fgets(line, MAXLINE, stdin) == NULL){
             printf("Error reading input\n");
             exit(1);
@@ -60,6 +59,8 @@ int main(int argc, char **argv)
         if(strcmp(cmd, "GET") == 0){
             req.type = GET;
             strcpy(req.filename, filename);
+            struct timeval start, end;
+            gettimeofday(&start, NULL);   // start timer
             Rio_writen(clientfd, &req, sizeof(req));
             if(Rio_readn(clientfd, &res, sizeof(res)) != sizeof(res)){
                 printf("Error reading response\n");
@@ -79,6 +80,9 @@ int main(int argc, char **argv)
                 free(buffer);
                 exit(1);
             }
+            gettimeofday(&end, NULL); // end timer
+            double elapsed = (end.tv_sec - start.tv_sec) + (end.tv_usec - start.tv_usec) / 1e6;
+            double kbps = (res.taille / 1024.0) / elapsed; //débit
             char path[512];
             sprintf(path, "%s/%s", CLIENT_ROOT, filename);
             int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
@@ -90,6 +94,8 @@ int main(int argc, char **argv)
             write(fd, buffer, res.taille);
             close(fd);
             free(buffer);
+            printf("Transfer successfully complete.\n");
+            printf("%d bytes received in %.3f seconds (%.2f Kbytes/s)\n", res.taille, elapsed, kbps);
         }
         Close(clientfd);
         exit(0);
