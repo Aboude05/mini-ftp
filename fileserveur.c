@@ -44,9 +44,7 @@ int main(int argc, char **argv)
                 getsockname(connfd, (SA *)&localaddr, &addrlen);
                 getpeername(connfd, (SA *)&peeraddr, &addrlen);
 
-                printf("SERVER (worker %d):\n", getpid());
-                printf("Server port: %d\n", ntohs(localaddr.sin_port));
-                printf("Client port: %d\n", ntohs(peeraddr.sin_port));
+                printf("SERVER:\n");
 
                 /* infos client */
                 Getnameinfo((SA *)&clientaddr, clientlen,
