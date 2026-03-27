@@ -28,5 +28,12 @@ typedef struct {
 } response_t;
 
 void handle_client_get_once_one_block(int connfd);
+void handle_client_multiple_commands(int connfd);
+
+
+
+
+
+
 
 #endif

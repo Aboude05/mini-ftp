@@ -3,14 +3,7 @@
 
 // }
 
-
-
-
-
-
-
-
-void handle_client_get_once_one_block(int connfd){
+void handle_client_get(int connfd){
     request_t req;
     response_t res;
     int fd;
@@ -62,6 +55,71 @@ void handle_client_get_once_one_block(int connfd){
 
     free(buffer);
     close(fd);
+
+}
+
+void handle_client_multiple_commands(int connfd){
+    rio_t rio;
+    request_t req;
+    response_t res;
+    int fd;
+    Rio_readinitb(&rio, connfd);
+    while(1){
+        if (Rio_readn(connfd, &req, sizeof(req)) != sizeof(request_t)) return;
+        printf("CMD: %d | FILE: %s\n", req.type, req.filename);
+        // Pour l'instant on gère que GET, si ce n'est pas GET on envoie une réponse d'erreur
+        if(req.type != GET){
+            res.status = 1;
+            res.taille = 0;
+            Rio_writen(connfd, &res, sizeof(res));
+            return;
+        }
+        char path[512];
+        sprintf(path, "%s/%s", SERVER_ROOT, req.filename); // server_files/filename
+        fd = open(path, O_RDONLY, 0);
+        if (fd < 0) {
+            res.status = 1;
+            res.taille = 0;
+            Rio_writen(connfd, &res, sizeof(res));
+            return;
+        }
+        struct stat st;
+        fstat(fd, &st);
+
+        size_t size = st.st_size;
+        res.taille = size;
+        res.status = 0;
+        Rio_writen(connfd, &res, sizeof(res));
+        
+        char *buffer = malloc(MAXBUF);
+
+        if (buffer == NULL) {
+            close(fd);
+            res.status = 1;
+            res.taille = 0;
+            Rio_writen(connfd, &res, sizeof(res));
+            return;
+        }
+
+        //Rio_writen(connfd, buffer, strlen(buffer)); //Rio_writen(connfd, "OK\n", 3);
+
+        while ((res.taille = read(fd, buffer, MAXBUF)) > 0) {
+            res.status = 0;
+            
+            Rio_writen(connfd, buffer, res.taille);
+            Rio_writen(connfd, &res, sizeof(res));
+            Rio_readn(connfd, &res, sizeof(res));
+            if(res.status != 0){
+                free(buffer);
+                close(fd);
+                break;
+            }
+
+        }
+
+        close(fd);
+    }
+
 
 }
 

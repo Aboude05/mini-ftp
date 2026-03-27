@@ -1,1 +1,5 @@
+<<<<<<< HEAD
 hello
+=======
+hello
+>>>>>>> 69a93f8 (Adding some tests and the bloc by bloc file transfer protocol server side.)

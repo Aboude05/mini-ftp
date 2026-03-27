@@ -56,7 +56,7 @@ int main(int argc, char **argv)
                 printf("connected to %s (%s)\n",
                        client_hostname, client_ip_string);
 
-                handle_client_get_once_one_block(connfd);
+                handle_client_multiple_commands(connfd);
 
                 Close(connfd);
                 
