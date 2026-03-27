@@ -112,10 +112,36 @@ void handle_client_multiple_commands(int connfd){
 
 }
 
+// returns bytes already received, or 0 if no progress file exists
+long check_progress(const char *filename) {
+    char progress_path[512];
+    sprintf(progress_path, "%s/%s%s", CLIENT_ROOT, filename, PROGRESS_EXT);
+    FILE *f = fopen(progress_path, "r");
+    if (f == NULL) return 0;  // no progress file, recommencer de nouveuax
+    progress_t p;
+    fread(&p, sizeof(progress_t), 1, f);
+    fclose(f);
+    printf("Resuming download of %s from byte %ld\n", filename, p.bytes_received);
+    return p.bytes_received;
+}
 
-// void traitement(connfd){
+void save_progress(const char *filename, long received, long total) {
+    char progress_path[512];
+    sprintf(progress_path, "%s/%s%s", CLIENT_ROOT, filename, PROGRESS_EXT);
+    FILE *f = fopen(progress_path, "w");
+    if (f == NULL) return;
+    progress_t p;
+    strcpy(p.filename, filename);
+    p.bytes_received = received;
+    p.total_size = total;
+    fwrite(&p, sizeof(progress_t), 1, f);
+    fclose(f);
+}
 
-// }
+void delete_progress(const char *filename) {
+   
+}
+
 
 
 

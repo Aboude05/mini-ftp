@@ -61,6 +61,10 @@ int main(int argc, char **argv)
         if(strcmp(cmd, "GET") == 0){
             req.type = GET;
             strcpy(req.filename, filename);
+
+            long already_received = check_progress(filename);
+            req.offset = already_received;
+
             struct timeval start, end;
             gettimeofday(&start, NULL);   // start timer
             Rio_writen(clientfd, &req, sizeof(req));
@@ -75,13 +79,20 @@ int main(int argc, char **argv)
             
             char path[512];
             sprintf(path, "%s/%s", CLIENT_ROOT, filename);
-            int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            int flags;
+            if (already_received > 0){
+                flags = O_WRONLY | O_APPEND;
+            }
+            else {
+                flags = O_WRONLY | O_CREAT | O_TRUNC;
+            }
+            int fd = open(path, flags, 0644);
             if(fd < 0){
                 perror("open error");
                 exit(1);
             }
            
-            long received = 0;
+            long received = already_received;
             while (received < res.taille) {
                 long to_read;
                 if (res.taille - received < MAXLINE) {
@@ -91,9 +102,12 @@ int main(int argc, char **argv)
                 }
                 n = Rio_readn(clientfd, buf, to_read);
                 if (n <= 0) break;
+                save_progress(filename, received, res.taille);
                 write(fd, buf, n);
-                res.status = 0;
-                Rio_writen(clientfd, &res, sizeof(res)); // envoyer un accusé de réception pour chaque bloc reçu
+                save_progress(filename, received, res.taille);
+                response_t ack;
+                ack.status = 0;
+                Rio_writen(clientfd, &ack, sizeof(ack)); // envoyer un accusé de réception pour chaque bloc reçu
                 received += n;
             }
             gettimeofday(&end, NULL); // end timer

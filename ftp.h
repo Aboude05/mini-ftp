@@ -8,6 +8,7 @@
 #define PORT 2121
 #define SERVER_ROOT "./server_files"
 #define CLIENT_ROOT "./client_files"
+#define PROGRESS_EXT "progress"
 
 typedef enum typereq{
     GET = 1,
@@ -19,6 +20,7 @@ typedef enum typereq{
 typedef struct request{
     int type;
     char filename[MAX_NAME_LEN];
+    long offset;
 }request_t;
 
 typedef struct {
@@ -27,9 +29,20 @@ typedef struct {
 
 } response_t;
 
+
+typedef struct {
+    char filename[MAX_NAME_LEN];
+    long bytes_received;
+    long total_size;
+} progress_t;
+
+
 void handle_client_get_once_one_block(int connfd);
 void handle_client_multiple_commands(int connfd);
 
+long check_progress(const char *filename);
+void save_progress(const char *filename, long received, long total);
+void delete_progress(const char *filename);
 
 
 
