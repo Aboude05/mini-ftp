@@ -1,9 +1,7 @@
 #include "ftp.h"
-// void get_handler(int connfd){
 
-// }
 
-void handle_client_get(int connfd){
+void handle_client_get_once_one_block(int connfd){
     request_t req;
     response_t res;
     int fd;
@@ -65,14 +63,15 @@ void handle_client_multiple_commands(int connfd){
     int fd;
     Rio_readinitb(&rio, connfd);
     while(1){
-        if (Rio_readn(connfd, &req, sizeof(req)) != sizeof(request_t)) return;
+        if (Rio_readn(connfd, &req, sizeof(req)) != sizeof(request_t)) break;
         printf("CMD: %d | FILE: %s\n", req.type, req.filename);
+        fflush(stdout);
         // Pour l'instant on gère que GET, si ce n'est pas GET on envoie une réponse d'erreur
         if(req.type != GET){
             res.status = 1;
             res.taille = 0;
             Rio_writen(connfd, &res, sizeof(res));
-            return;
+            continue;
         }
         char path[512];
         sprintf(path, "%s/%s", SERVER_ROOT, req.filename); // server_files/filename
@@ -81,40 +80,30 @@ void handle_client_multiple_commands(int connfd){
             res.status = 1;
             res.taille = 0;
             Rio_writen(connfd, &res, sizeof(res));
-            return;
+            continue;
         }
         struct stat st;
-        fstat(fd, &st);
+        if (fstat(fd, &st) < 0) {
+            close(fd);
+            res.status = 1;
+            res.taille = 0;
+            Rio_writen(connfd, &res, sizeof(res));
+            continue;
+        }
 
         size_t size = st.st_size;
         res.taille = size;
         res.status = 0;
         Rio_writen(connfd, &res, sizeof(res));
         
-        char *buffer = malloc(MAXBUF);
-
-        if (buffer == NULL) {
-            close(fd);
-            res.status = 1;
-            res.taille = 0;
-            Rio_writen(connfd, &res, sizeof(res));
-            return;
-        }
-
-        //Rio_writen(connfd, buffer, strlen(buffer)); //Rio_writen(connfd, "OK\n", 3);
-
-        while ((res.taille = read(fd, buffer, MAXBUF)) > 0) {
+        char buffer[MAXBUF];
+        ssize_t n;
+        while ((n = read(fd, buffer, MAXBUF)) > 0) {
+            Rio_writen(connfd, buffer, n);
             res.status = 0;
-            
-            Rio_writen(connfd, buffer, res.taille);
-            Rio_writen(connfd, &res, sizeof(res));
-            Rio_readn(connfd, &res, sizeof(res));
-            if(res.status != 0){
-                free(buffer);
-                close(fd);
-                break;
-            }
-
+            response_t ack;
+            Rio_readn(connfd, &ack, sizeof(ack));
+            if (ack.status!=0) break;
         }
 
         close(fd);

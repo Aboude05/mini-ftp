@@ -43,8 +43,8 @@ int main(int argc, char **argv)
      */
     printf("client connected to server OS\n"); 
 
+    Rio_readinitb(&rio, clientfd);
     while (1){
-        Rio_readinitb(&rio, clientfd);
         printf("ftp> ");
         fflush(stdout);
         if(fgets(line, MAXLINE, stdin) == NULL){
@@ -72,25 +72,12 @@ int main(int argc, char **argv)
                 printf("Server error\n");
                 exit(1);
             }
-            char *buffer = malloc(res.taille);
-            if(buffer == NULL){
-                printf("Memory allocation error\n");
-                exit(1); 
-            }
-            // if(Rio_readn(clientfd, buffer, res.taille) != res.taille){
-            //     printf("Error reading file data\n");
-            //     free(buffer);
-            //     exit(1);
-            // }
-            gettimeofday(&end, NULL); // end timer
-            double elapsed = (end.tv_sec - start.tv_sec) + (end.tv_usec - start.tv_usec) / 1e6;
-            double kbps = (res.taille / 1024.0) / elapsed; //débit
+            
             char path[512];
             sprintf(path, "%s/%s", CLIENT_ROOT, filename);
             int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
             if(fd < 0){
                 perror("open error");
-                free(buffer);
                 exit(1);
             }
            
@@ -103,15 +90,16 @@ int main(int argc, char **argv)
                     to_read = MAXLINE;
                 }
                 n = Rio_readn(clientfd, buf, to_read);
-                if (n <= 0)
-                    break;
+                if (n <= 0) break;
                 write(fd, buf, n);
-                res.status = 0; // envoyer un accusé de réception pour chaque bloc reçu
+                res.status = 0;
                 Rio_writen(clientfd, &res, sizeof(res)); // envoyer un accusé de réception pour chaque bloc reçu
                 received += n;
             }
+            gettimeofday(&end, NULL); // end timer
+            double elapsed = (end.tv_sec - start.tv_sec) + (end.tv_usec - start.tv_usec) / 1e6;
+            double kbps = (res.taille / 1024.0) / elapsed; //débit
             close(fd);
-            free(buffer);
             printf("Transfer successfully complete.\n");
             printf("%d bytes received in %.3f seconds (%.2f Kbytes/s)\n", res.taille, elapsed, kbps);
         }
@@ -119,37 +107,3 @@ int main(int argc, char **argv)
     Close(clientfd);
     exit(0);
 }
-
-
-// Fgets(line, MAXLINE, stdin);
-//     line[strcspn(line, "\n")] = '\0';
-//     sscanf(line, "%s %s", cmd, filename);   // pour pouvoir parser le type de requete, saved line, puis enleve les saut a lign puis séparé cmd et filename
-//     if(strcmp(cmd, "bye") == 0){
-//         sprintf(buf, "bye\n");
-//         Rio_writen(clientfd, buf, strlen(buf));
-//         break;
-//     }
-//     if (strcmp(cmd, "GET") == 0) {
-//         sprintf(buf, "GET %s\n", filename);
-//         Rio_writen(clientfd, buf, strlen(buf));
-
-//         Rio_readlineb(&rio, buf, MAX); // check réponse
-//         if (strncmp(buf, "OK", 2) != 0) {
-//             printf("Server error: %s\n", buf);
-//             exit(1);
-//         }
-//         printf("Server response: %s", buf);
-//         char path[512];
-//         sprintf(path, "client_files/%s", filename);
-
-//         int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-//         if (fd < 0) {
-//             perror("open error");
-//             exit(1);
-//         }
-        
-//         while ((n = Rio_readnb(&rio, buf, MAXBUF)) > 0) {
-//             write(fd,buf,n);
-//         }
-//         Close(fd);
-//     }
