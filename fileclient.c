@@ -1,0 +1,130 @@
+/*
+ * fileclient.c - file transfer client
+ */
+#include "csapp.h"
+#include "ftp.h"
+
+int main(int argc, char **argv)
+{
+    int clientfd, port;
+    char *host, buf[MAXLINE];
+    char filename[MAXLINE];
+    char line[MAXLINE];
+    char cmd[MAXLINE];
+    rio_t rio;
+    response_t res;
+    request_t req;
+
+    if (argc != 2) {
+        fprintf(stderr, "usage: %s <host>\n", argv[0]);
+        exit(0);
+    }
+    host = argv[1];
+    port = PORT;
+
+    /*
+     * Note that the 'host' can be a name or an IP address.
+     * If necessary, Open_clientfd will perform the name resolution
+     * to obtain the IP address.
+     */
+    clientfd = Open_clientfd(host, port);
+
+    struct sockaddr_in localaddr, peeraddr;
+    socklen_t addrlen = sizeof(struct sockaddr_in);
+    getsockname(clientfd, (SA *)&localaddr, &addrlen); // récupérer info locale 
+    getpeername(clientfd, (SA *)&peeraddr, &addrlen); // récupérer info serveur
+    printf("CLIENT:\n");
+    printf("Local port: %d\n", ntohs(localaddr.sin_port));
+    printf("Server port: %d\n", ntohs(peeraddr.sin_port));
+    
+    /*
+     * At this stage, the connection is established between the client
+     * and the server OS ... but it is possible that the server application
+     * has not yet called "Accept" for this connection
+     */
+    printf("client connected to server OS\n"); 
+
+    Rio_readinitb(&rio, clientfd);
+    
+        if(fgets(line, MAXLINE, stdin) == NULL){
+            printf("Error reading input\n");
+            exit(1);
+        }
+        line[strcspn(line, "\n")] = '\0';
+        sscanf(line, "%s %s", cmd, filename);
+        if(strcmp(cmd, "bye") == 0){
+            sprintf(buf, "bye\n");
+            Rio_writen(clientfd, buf, strlen(buf));
+            exit(1);
+        }
+        if(strcmp(cmd, "GET") == 0){
+            req.type = GET;
+            strcpy(req.filename, filename);
+            Rio_writen(clientfd, &req, sizeof(req));
+            if(Rio_readn(clientfd, &res, sizeof(res)) != sizeof(res)){
+                printf("Error reading response\n");
+                exit(1);
+            }
+            if(res.status != 0){
+                printf("Server error\n");
+                exit(1);
+            }
+            char *buffer = malloc(res.taille);
+            if(buffer == NULL){
+                printf("Memory allocation error\n");
+                exit(1); 
+            }
+            if(Rio_readn(clientfd, buffer, res.taille) != res.taille){
+                printf("Error reading file data\n");
+                free(buffer);
+                exit(1);
+            }
+            char path[512];
+            sprintf(path, "%s/%s", CLIENT_ROOT, filename);
+            int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            if(fd < 0){
+                perror("open error");
+                free(buffer);
+                exit(1);
+            }
+            write(fd, buffer, res.taille);
+            close(fd);
+            free(buffer);
+        }
+        Close(clientfd);
+        exit(0);
+}
+
+
+// Fgets(line, MAXLINE, stdin);
+//     line[strcspn(line, "\n")] = '\0';
+//     sscanf(line, "%s %s", cmd, filename);   // pour pouvoir parser le type de requete, saved line, puis enleve les saut a lign puis séparé cmd et filename
+//     if(strcmp(cmd, "bye") == 0){
+//         sprintf(buf, "bye\n");
+//         Rio_writen(clientfd, buf, strlen(buf));
+//         break;
+//     }
+//     if (strcmp(cmd, "GET") == 0) {
+//         sprintf(buf, "GET %s\n", filename);
+//         Rio_writen(clientfd, buf, strlen(buf));
+
+//         Rio_readlineb(&rio, buf, MAX); // check réponse
+//         if (strncmp(buf, "OK", 2) != 0) {
+//             printf("Server error: %s\n", buf);
+//             exit(1);
+//         }
+//         printf("Server response: %s", buf);
+//         char path[512];
+//         sprintf(path, "client_files/%s", filename);
+
+//         int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+//         if (fd < 0) {
+//             perror("open error");
+//             exit(1);
+//         }
+        
+//         while ((n = Rio_readnb(&rio, buf, MAXBUF)) > 0) {
+//             write(fd,buf,n);
+//         }
+//         Close(fd);
+//     }
