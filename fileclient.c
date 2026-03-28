@@ -101,8 +101,10 @@ int main(int argc, char **argv)
                     to_read = MAXLINE;
                 }
                 n = Rio_readn(clientfd, buf, to_read);
-                if (n <= 0) break;
-                save_progress(filename, received, res.taille);
+                if (n <= 0){
+                    save_progress(filename, received, res.taille);
+                    break;
+                }
                 write(fd, buf, n);
                 save_progress(filename, received, res.taille);
                 response_t ack;

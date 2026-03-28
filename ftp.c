@@ -92,6 +92,10 @@ void handle_client_multiple_commands(int connfd){
         }
 
         size_t size = st.st_size;
+        if (req.offset > 0 && req.offset < (long)size) {
+            lseek(fd, req.offset, SEEK_SET);
+            printf("Resuming from byte %ld\n", req.offset);
+        }
         res.taille = size;
         res.status = 0;
         Rio_writen(connfd, &res, sizeof(res));
