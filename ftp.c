@@ -143,7 +143,13 @@ void save_progress(const char *filename, long received, long total) {
 }
 
 void delete_progress(const char *filename) {
-   
+    int fd = open(filename, O_RDONLY | O_TRUNC, 0);
+    if (fd >= 0) {
+        close(fd);
+        exit(0);
+    }
+    exit(1);
+    
 }
 
 
